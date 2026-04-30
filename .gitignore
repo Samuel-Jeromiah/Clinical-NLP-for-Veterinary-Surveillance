@@ -1,0 +1,50 @@
+# ── Data — raw HuggingFace downloads only; processed CSVs are tracked ─────────
+data/raw/
+!data/.gitkeep
+
+# ── Trained model weights — too large for git ─────────────────────────────────
+models/*
+!models/.gitkeep
+models/distilbert_checkpoint/
+models/biobert_checkpoint/
+models/petbert_checkpoint/
+
+# ── Python cache ──────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+*.egg-info/
+
+# ── Environment ───────────────────────────────────────────────────────────────
+.env
+*.env
+.venv/
+venv/
+env/
+
+# ── Weights & Biases local cache ──────────────────────────────────────────────
+wandb/
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── IDE and tool configs (personal, not project code) ─────────────────────────
+.claude/
+.obsidian/
+.vscode/
+.idea/
+*.md~
+Untitled.md
+
+# ── LaTeX build artifacts ─────────────────────────────────────────────────────
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+node_modules

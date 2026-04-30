@@ -1,0 +1,32 @@
+{
+  "model": "dmis-lab/biobert-base-cased-v1.2",
+  "run_name": "biobert-task1a",
+  "test_macro_f1": 0.7108,
+  "test_weighted_f1": 0.7808,
+  "per_class_f1": {
+    "Certain conditions originating in the perinatal period": 0.2222,
+    "Certain infectious or parasitic diseases": 0.7439,
+    "Developmental anomalies": 0.2857,
+    "Diseases of the blood or blood-forming organs": 0.2353,
+    "Diseases of the circulatory system": 0.6923,
+    "Diseases of the ear or mastoid process": 0.9172,
+    "Diseases of the genitourinary system": 0.7455,
+    "Diseases of the immune system": 0.7671,
+    "Diseases of the musculoskeletal system or connective tissue": 0.7798,
+    "Diseases of the nervous system": 0.8333,
+    "Diseases of the respiratory system": 0.7573,
+    "Diseases of the skin": 0.7883,
+    "Diseases of the visual system": 0.9436,
+    "Endocrine, nutritional or metabolic diseases": 0.7647,
+    "Injury, poisoning or certain other consequences of external causes": 0.7568,
+    "Mental, behavioural or neurodevelopmental disorders": 0.7153,
+    "Neoplasms": 0.8462,
+    "Pregnancy, childbirth or the puerperium": 1.0
+  },
+  "hyperparameters": {
+    "batch_size": 16,
+    "lr": 2e-05,
+    "max_length": 512,
+    "epochs": 10
+  }
+}

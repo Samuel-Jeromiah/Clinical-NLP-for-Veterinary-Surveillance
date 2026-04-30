@@ -1,0 +1,32 @@
+{
+  "model": "SAVSNET/PetBERT",
+  "run_name": "petbert-task1a",
+  "test_macro_f1": 0.8215,
+  "test_weighted_f1": 0.8655,
+  "per_class_f1": {
+    "Certain conditions originating in the perinatal period": 0.5455,
+    "Certain infectious or parasitic diseases": 0.8369,
+    "Developmental anomalies": 0.5806,
+    "Diseases of the blood or blood-forming organs": 0.4,
+    "Diseases of the circulatory system": 0.9455,
+    "Diseases of the ear or mastoid process": 0.9494,
+    "Diseases of the genitourinary system": 0.9184,
+    "Diseases of the immune system": 0.8188,
+    "Diseases of the musculoskeletal system or connective tissue": 0.8684,
+    "Diseases of the nervous system": 0.8235,
+    "Diseases of the respiratory system": 0.8269,
+    "Diseases of the skin": 0.8599,
+    "Diseases of the visual system": 0.9843,
+    "Endocrine, nutritional or metabolic diseases": 0.8462,
+    "Injury, poisoning or certain other consequences of external causes": 0.8365,
+    "Mental, behavioural or neurodevelopmental disorders": 0.8732,
+    "Neoplasms": 0.8734,
+    "Pregnancy, childbirth or the puerperium": 1.0
+  },
+  "hyperparameters": {
+    "batch_size": 16,
+    "lr": 2e-05,
+    "max_length": 512,
+    "epochs": 10
+  }
+}

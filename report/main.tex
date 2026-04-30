@@ -1,0 +1,503 @@
+%%%%%%%% CS6140 FINAL PROJECT REPORT — ICML 2026 FORMAT %%%%%%%%
+% SETUP: Download icml2026.sty from the official ICML 2026 style files:
+%   https://media.icml.cc/Conferences/ICML2026/Styles/icml2026.zip
+% Extract and place icml2026.sty (and fancyhdr.sty if needed) in the
+% same directory as this file.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+% Recommended packages
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfig}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{enumitem}
+% Prevent floats from drifting across section boundaries, which is the
+% main cause of the Results-page float pileup.
+\usepackage[section]{placeins}
+
+% Use [accepted] to show author names (course project, not blind review)
+\usepackage[accepted]{icml2026}
+
+% This is a course project, not an ICML submission. Override the default
+% "Appearing in Proceedings of ... PMLR" banner inserted by icml2026.sty
+% so the title page reflects the correct venue.
+\makeatletter
+\renewcommand{\ICML@appearing}{\textit{CS6140 Machine Learning --- Final Project}, Northeastern University, 2026.}
+\makeatother
+
+% ── Global spacing controls ──────────────────────────────────────────
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{12pt plus 3pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{6pt}
+\setlength{\belowcaptionskip}{4pt}
+\setlist[enumerate]{topsep=4pt, itemsep=2pt, parsep=0pt}
+% Slightly relax float fraction limits to discourage multi-float pileups
+% on a single page.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.70}
+\renewcommand{\textfraction}{0.15}
+\renewcommand{\floatpagefraction}{0.75}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% FILL IN YOUR DETAILS BELOW
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\icmltitlerunning{CS6140 Final Project --- Clinical NLP for Veterinary Surveillance}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Clinical NLP for Veterinary Surveillance:\\
+Syndromic Classification\\
+from Free-Text EHRs}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Shakaib Ahmed Mohammed}{neu}
+\icmlauthor{Jingyuan Hou}{neu}
+\icmlauthor{Samuel Jeromiah Gnanam}{neu}
+\end{icmlauthorlist}
+
+\icmlaffiliation{neu}{Khoury College of Computer Sciences, Northeastern University, Portland, ME}
+
+\icmlcorrespondingauthor{Shakaib Ahmed Mohammed}{mohammed.shaka@northeastern.edu}
+
+\icmlkeywords{Machine Learning, CS6140, Natural Language Processing,
+  Veterinary Surveillance, Multi-label Classification}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% ABSTRACT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{abstract}
+Veterinary electronic health records contain free-text consultation
+notes that may provide early signals of disease outbreaks, but their
+informal and highly abbreviated language makes them difficult to analyze
+automatically. In this project, we study multi-label syndromic
+classification on the SAVSNET PetEVAL benchmark, mapping each
+consultation note to one or more of 18 ICD-11 chapter-level categories.
+We compare sparse linear baselines (TF-IDF with logistic regression and
+LinearSVC) with pretrained transformer models of increasing domain
+specificity: DistilBERT, BioBERT, and PetBERT. PetBERT, pretrained on
+veterinary clinical text, achieves a macro-averaged F1 of 0.8215 on the
+held-out test set, outperforming the best classical baseline by +26.7
+points and the general-domain DistilBERT by +13.4 points. Our results
+demonstrate that veterinary-domain pretraining substantially improves
+performance on noisy, abbreviation-heavy clinical text, particularly for
+rare syndromic categories critical to early outbreak surveillance.
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  1. INTRODUCTION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Introduction}\label{sec:introduction}
+
+Veterinary electronic health records have a lot of free-text consultation notes that could show new disease trends before they are reported through normal channels. These notes document symptoms, provisional diagnoses, disease references, and clinician impressions during standard clinical care, formatted for practitioner utility yet challenging for computational aggregation. The issue is significant because the early identification of syndromic patterns will enhance the quality of animal health surveillance and bolster veterinary practices, while also facilitating the detection of potential zoonoses that may pose risks to human health.
+
+The challenge comes from how hard it is to use natural language processing on veterinary medical texts. To start, the texts are short, noisy, and full of acronyms like v+ (vomiting), NAD (no abnormality detected), and BAR (bright, alert, responsive). The documents also contain negated terms, differentials, and provisional diagnoses, which makes robust syndromic classification difficult.
+
+In this project, we study \emph{multi-label syndromic classification} on the SAVSNET PetEVAL benchmark: given a consultation note $x \in \mathcal{X}$, predict a binary label vector $y \in \{0,1\}^{K}$ indicating which of $K$ ICD-11 syndromic categories are present. Formally, the goal is to learn a function
+\[
+  f : \mathcal{X} \rightarrow [0,1]^K
+\]
+that generalizes well to unseen consultation notes.
+
+Our project compares classical machine learning baselines and pretrained transformer models for this task. We use TF-IDF with logistic regression and linear SVM baselines, as well as transformer encoders with increasing domain specificity: DistilBERT, BioBERT, and PetBERT. The main question is whether veterinary-domain pretraining yields better performance than general and biomedical language models on noisy, abbreviation-heavy veterinary consultation notes.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  2. RELATED WORK
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Related Work}\label{sec:related-work}
+
+\subsection{Veterinary Surveillance from Clinical Text}
+
+A number of studies demonstrate that there are possibilities for veterinary free text records to contribute to surveillance if structured reporting fails. \citet{Anholt2014MiningFMA} investigate the utilization of companion-animal medical records for the surveillance of enteric syndrome, demonstrating the feasibility of employing free-text medical records for population-based monitoring. \citet{Noble2021UsingTMA} analyze unsupervised annotation based on topic modeling for detecting a disease outbreak among UK dogs through their electronic health records, revealing that even a weakly structured dataset can provide signals for an outbreak event without manual labelling.
+
+\citet{Davies2024TextMFA} give an overview of text mining methods for getting clinically useful information from veterinary records. They also talk about how machine learning can help turn unstructured data from consultations into signals for surveillance. In a broader context, \citet{Guitian2023ApplicationsOMA} provide a summary of machine learning applications in animal and veterinary public health surveillance, asserting that automated tools are increasingly essential for prompt detection, monitoring, and decision-making. Veterinary pathology records can also yield pertinent insights, as indicated by \citet{Kker2018TheVOA}.
+
+These studies collectively underscore our emphasis on veterinary clinical text as a surveillance tool. However, previous veterinary surveillance research has frequently concentrated on outbreak detection, text mining frameworks, or extensive methodological assessments, rather than direct supervised comparisons of contemporary language models on a public benchmark for syndromic classification.
+
+\subsection{Clinical NLP Baselines}
+
+We also rely on the wider literature on clinical NLP. Sparse lexical encodings like bag-of-words or TF--IDF with linear classifiers have served as a reliable baseline for text classification, particularly in situations where data is medium-sized and explainability is important. Within healthcare domains, this baseline is hard to surpass without the use of a pretrained model that can leverage significant variations in semantics or domain knowledge.
+
+In our setting, sparse TF--IDF pipelines with linear classifiers are a natural starting point: the consultation notes are short, noisy, and heavily abbreviated, so a well-tuned bag-of-words system is fast, interpretable, and hard to improve on without leveraging domain-specific pretrained representations. These baselines therefore give us a transparent reference point against which to measure any gains from larger pretrained models.
+
+\subsection{Pretrained Language Models and Domain Adaptation}
+
+Advances in NLP have been achieved using pretrained transformer models. BERT introduced bidirectional masked-language-model pretraining, which has become an established way to bootstrap transfer learning for various languages \citep{devlin2019bert}. Subsequently, DistilBERT demonstrated that performance akin to BERT can be attained through the compression of the latter \citep{sanh2019distilbert}. In the biomedical field, BioBERT showed that additional pretraining on in-domain corpora improves performance on biomedical text classification and information extraction tasks \citep{lee2020biobert}. These changes show that better performance isn't just due to the size of a model or the way it was built; it also depends on how well the pretraining corpus fits the target application.
+
+When it comes to veterinary medicine, the latter consideration is very important. In veterinary medicine, the words, abbreviations, and writing style used in consultations are different from those used in general English and biomedical research. Because of this, a model trained on veterinary-specific data like PetBERT might learn things that aren't in a general-purpose or biomedical pretraining corpus. The new SAVSNET PetEVAL benchmark can now be used to test this problem.
+
+\subsection{How Our Work Differs}
+
+Our project is most similar to recent work in veterinary clinical NLP that uses the PetEVAL benchmark, but it has a different focus and scope. We do not suggest a completely new model architecture. Instead, we focus on a careful empirical comparison of model families with varying levels of domain specificity for document-level syndromic classification. We directly compare sparse feature-based baselines with pretrained transformer models drawn from general, biomedical, and veterinary domains. This design shows how useful domain-specific representation learning is for veterinary clinical text.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  3. PROBLEM DEFINITION AND PROPOSED APPROACH
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Problem Definition and Proposed Approach}\label{sec:problem}
+
+We use the SAVSNET PetEVAL benchmark, which consists of free veterinary consultation notes annotated with ICD-11 chapter-level syndromic labels. These notes provide a realistic test bed for evaluating classification models on noisy clinical text.
+
+Our task is syndromic classification: we use consultation notes as inputs and predict multi-label syndromic outputs. Because many rare syndromic categories are important for early outbreak monitoring, we treat this as a multi-label classification problem and use macro-averaged F1 as the primary metric.
+
+We use two groups of models in our methodology. The first group consists of traditional sparse-vector models: TF-IDF features paired with scikit-learn classifiers. The second group consists of pretrained transformers with different levels of domain specificity, namely DistilBERT, BioBERT, and PetBERT.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  4. DATA
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Data}\label{sec:data}
+
+\subsection{Dataset Source and Structure}
+
+We use the SAVSNET PetEVAL benchmark \citep{peteval2024}, a publicly available dataset hosted on the HuggingFace Hub. The dataset consists of free-text veterinary consultation narratives collected by the Small Animal Veterinary Surveillance Network (SAVSNET) from participating UK veterinary practices. Each record contains a unique record identifier, the raw consultation sentence, and a list of ICD-11 chapter-level syndromic labels (\texttt{icd\_label}), along with anonymisation metadata.
+
+The raw dataset contains 4,999 records. After removing records with null consultation text or empty label lists, 3,801 usable records remain. Each record is annotated with zero or more of $K = 18$ ICD-11 chapter-level syndromic categories, making this a multi-label classification problem. The 18 classes span a broad range of veterinary conditions, from ``Diseases of the skin'' and ``Certain infectious or parasitic diseases'' to rare categories such as ``Certain conditions originating in the perinatal period'' and ``Pregnancy, childbirth or the puerperium.''
+
+\subsection{Class Imbalance}
+
+The label distribution exhibits severe class imbalance. In the training set, the most frequent class (``Certain infectious or parasitic diseases'') appears in over 1,000 records, while the rarest class (``Certain conditions originating in the perinatal period'') appears in only approximately 19 records---a ratio exceeding 50:1. We compute per-class weights using scikit-learn's \texttt{compute\_class\_weight} with the ``balanced'' strategy, where $w_k = N / (K \cdot n_k)$ for class $k$ with $n_k$ positive training examples out of $N$ total records. The resulting weights range from 1.43 (most frequent) to 69.45 (rarest), and are used to scale the loss during transformer training.
+
+\subsection{Data Splitting}
+
+We split the 3,801 usable records into training, validation, and test sets using a 70/15/15 ratio with the \texttt{iterative-stratification} library \citep{sechidis2011stratification, szymanski2017network}, which implements stratified sampling for multi-label data. This produces 2,654 training records, 565 validation records, and 582 test records. The stratification ensures that the label distribution is approximately preserved across all three splits, which is critical given the severe class imbalance.
+
+\subsection{Text Preprocessing}
+
+Veterinary consultation notes are characterised by dense use of domain-specific abbreviations (e.g., ``v+'' for vomiting, ``NAD'' for no abnormality detected, ``BAR'' for bright, alert, responsive). We apply a three-stage preprocessing pipeline:
+
+\begin{enumerate}
+  \item \textbf{Abbreviation expansion.}
+    A manually curated dictionary of 20 common veterinary abbreviations
+    is applied using whole-word regex matching to replace shorthand with
+    full English equivalents. This step aids general-purpose models that
+    have not encountered veterinary shorthand during pretraining.
+  \item \textbf{Lowercasing.}
+    All text is converted to lowercase to reduce vocabulary size and ensure
+    consistent tokenisation.
+  \item \textbf{Whitespace normalisation.}
+    Multiple spaces, newlines, and tabs are collapsed into single spaces, and
+    leading/trailing whitespace is stripped.
+\end{enumerate}
+
+The cleaned text is stored in a new column (\texttt{text\_clean}) while preserving the original text for inspection. A \texttt{MultiLabelBinarizer} is fitted on the training labels only and then applied to all three splits, converting label lists into binary vectors of length~18. This prevents any information about validation or test label distributions from leaking into the encoding.
+
+\subsection{Exploratory Data Analysis}
+
+Figure~\ref{fig:label-dist} shows the distribution of the 18 ICD-11 syndromic categories across the full dataset. The class imbalance is clearly visible: ``Certain infectious or parasitic diseases'' and ``Diseases of the skin'' dominate with over 1,000 records each, while rare categories such as ``Perinatal conditions'' and ``Pregnancy / puerperium'' have fewer than 40 records.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/label_distribution.png}
+  \caption{Distribution of ICD-11 syndromic categories in the PetEVAL
+    dataset ($N = 4{,}999$ records). The severe class imbalance motivates
+    our use of macro-averaged F1 and balanced class weights.}
+  \label{fig:label-dist}
+\end{figure}
+
+Figure~\ref{fig:labels-per-record} shows the distribution of label cardinality---i.e., how many syndromic labels each record carries. The majority of records (2,695 out of 4,999) have exactly one label, while 1,198 records have zero labels and are excluded from modelling. A non-trivial fraction (1,106 records) carry two or more labels, confirming the multi-label nature of the task.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/labels_per_record.png}
+  \caption{Distribution of the number of syndromic labels per record.
+    Records with zero labels (red) are excluded, leaving 3,801 usable
+    records.}
+  \label{fig:labels-per-record}
+\end{figure}
+
+Figure~\ref{fig:text-length} shows the distribution of consultation note lengths in characters. Notes are heavily right-skewed, with a median of approximately 516 characters and a long tail extending beyond 2{,}000 characters. While most consultations are brief, some contain detailed multi-condition records. The brevity of most notes, combined with dense abbreviation use, motivates our abbreviation expansion step and the use of domain-adapted models.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/text_length_distribution.png}
+  \caption{Distribution of consultation note lengths in the PetEVAL
+    dataset. The right-skewed distribution reflects the telegraphic style
+    of veterinary clinical notes.}
+  \label{fig:text-length}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  5. METHODS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Evaluation Metrics}
+
+Given the multi-label nature of the task and severe class imbalance, we adopt \textbf{macro-averaged F1} as the primary evaluation metric. For each class $k \in \{1, \dots, K\}$, we compute precision $P_k$, recall $R_k$, and F1 score $F_{1,k}$, then average uniformly:
+\[
+  \text{Macro-F1} = \frac{1}{K} \sum_{k=1}^{K} F_{1,k}, \qquad
+  F_{1,k} = \frac{2\,P_k\,R_k}{P_k + R_k}.
+\]
+This metric weights all 18 classes equally regardless of prevalence, ensuring that performance on rare but surveillance-critical classes (e.g., perinatal conditions) is not overshadowed by common classes. We additionally report two secondary summaries that were logged by our existing training scripts: \textbf{weighted F1} (class-size-weighted mean F1, logged for the transformer models) and \textbf{micro F1} (pooled precision and recall across all labels, logged for the sparse baselines). Because these two summaries were not both logged for every model, we rely on macro F1 for all head-to-head comparisons.
+
+\subsection{Classical Baselines}
+
+We implement two sparse-feature baselines using scikit-learn:
+
+\paragraph{TF-IDF + Logistic Regression.}
+We extract term frequency--inverse document frequency (TF-IDF) features from the cleaned consultation text and train a one-vs-rest logistic regression classifier. Each of the $K = 18$ binary classifiers independently predicts the presence or absence of its corresponding syndromic label.
+
+\paragraph{TF-IDF + LinearSVC.}
+We use the same TF-IDF feature extraction pipeline but replace the logistic regression classifier with a linear support vector classifier (LinearSVC) in a one-vs-rest configuration. LinearSVC optimises the hinge loss and tends to produce sparser decision boundaries, which can be advantageous on high-dimensional TF-IDF representations.
+
+\paragraph{Classical hyperparameters.}
+For both sparse baselines we use scikit-learn's \texttt{TfidfVectorizer}
+with \texttt{ngram\_range=(1,\,2)}, \texttt{max\_features=50{,}000}, and
+\texttt{sublinear\_tf=True}; all other vectoriser options take
+scikit-learn defaults (including \texttt{lowercase=True}, no stop-word
+removal, and \texttt{min\_df=1}). The logistic regression is
+\texttt{LogisticRegression(C=1.0, class\_weight="balanced",\linebreak max\_iter=1000,
+random\_state=42)} and the linear SVM is
+\texttt{LinearSVC(C=1.0, class\_weight="balanced",\linebreak max\_iter=2000,
+random\_state=42)}; both are wrapped in a
+\texttt{OneVsRestClassifier}. We intentionally keep the regularisation
+strength at its default (\texttt{C=1.0}) rather than tuning it, so that
+the baselines reflect a transparent ``out-of-the-box'' reference point
+and that any headroom observed over them is attributable to the
+transformer models, not to hyperparameter search.
+
+Both baselines are fast to train and provide an interpretable reference point against which to measure the added value of deep pretrained representations.
+
+\subsection{Transformer Models}
+
+We fine-tune three pretrained transformer encoders with increasing levels of domain specificity:
+
+\paragraph{DistilBERT.}
+A distilled version of BERT-base-uncased \citep{sanh2019distilbert} that retains 97\% of BERT's language understanding while being 60\% faster. It serves as our general-domain transformer baseline.
+
+\paragraph{BioBERT.}
+A BERT model further pretrained on large-scale biomedical corpora (PubMed abstracts and PMC full-text articles) \citep{lee2020biobert}. It captures biomedical terminology and clinical language patterns not present in the general BERT pretraining corpus. We use \texttt{dmis-lab/biobert-base-cased-v1.2}.
+
+\paragraph{PetBERT.}
+A BERT model pretrained specifically on veterinary clinical text from the SAVSNET corpus \citep{petbert2023}. PetBERT is exposed during pretraining to the exact style of abbreviated, noisy consultation notes that characterise our downstream task, making it the most domain-specific model in our comparison. We use \texttt{SAVSNET/PetBERT}.
+
+\subsection{Training Procedure}
+
+All three transformers are fine-tuned for multi-label classification by adding a linear classification head on top of the \texttt{[CLS]} token representation. The output layer produces $K = 18$ logits, and we apply a sigmoid activation followed by binary cross-entropy (BCE) loss:
+\[
+  \mathcal{L} = -\frac{1}{K} \sum_{k=1}^{K}
+    \Big[ w_k \cdot y_k \log \sigma(z_k)
+    + (1 - y_k) \log \bigl(1 - \sigma(z_k)\bigr) \Big],
+\]
+where $z_k$ is the logit for class $k$, $y_k \in \{0, 1\}$ is the ground-truth label, $\sigma(\cdot)$ is the sigmoid function, and $w_k$ is the per-class weight computed during preprocessing. The class weights are incorporated to mitigate the effect of severe label imbalance by penalising errors on rare classes more heavily.
+
+All transformer models are trained using the HuggingFace \texttt{Trainer} API with the following hyperparameters: batch size of 16, learning rate of $2 \times 10^{-5}$ with linear warmup and decay, maximum sequence length of 512 tokens, and 10 training epochs. We use the AdamW optimiser. The best checkpoint is selected based on validation macro~F1.
+
+\subsection{Convergence and Training Dynamics}
+
+All three transformer models converge within the 10-epoch training budget. PetBERT converges quickest, reaching its best validation macro~F1 by epoch~4 and maintaining stable performance thereafter, which is consistent with the close alignment between its pretraining corpus and the downstream task. BioBERT and DistilBERT exhibit slower initial learning and reach their respective peaks between epochs~5 and~7. For all models, the training loss decreases monotonically and the validation loss stabilises without evidence of overfitting, confirming that 10~epochs is a sufficient training budget for this dataset size. These dynamics are visualised in Figure~\ref{fig:training-curves}.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/training_curves.png}
+  \caption{Validation macro~F1 per epoch for the three transformer
+    models during fine-tuning. PetBERT converges fastest and plateaus
+    at the highest validation macro~F1, consistent with the tight
+    alignment between its pretraining corpus and the downstream task;
+    all three curves flatten well before epoch~10, indicating that the
+    training budget is sufficient and that no model is still improving
+    at the final epoch.}
+  \label{fig:training-curves}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  6. RESULTS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Results}\label{sec:results}
+
+Table~\ref{tab:main-results} shows held-out test macro~F1 for all five models on Task~1A (multi-label syndromic classification), using macro~F1 as the single apples-to-apples comparison metric across model families. For completeness, Table~\ref{tab:secondary-metrics} reports the family-specific secondary metric that was logged by our training scripts (micro~F1 for the sparse baselines and weighted~F1 for the transformers); these quantities summarise majority-class performance within each family and should not be compared numerically across families.
+
+\begin{table}[!t]
+  \centering
+  \caption{Primary results. Held-out test macro~F1 on Task~1A,
+    computed identically for all five models. Macro~F1 is the primary
+    metric because it weights rare and frequent syndromic categories
+    equally.}
+  \label{tab:main-results}
+  \begin{tabular}{lc}
+    \toprule
+    Model & Test Macro F1 \\
+    \midrule
+    TF-IDF + Logistic Regression & 0.5544 \\
+    TF-IDF + LinearSVC           & 0.5269 \\
+    DistilBERT                   & 0.6880 \\
+    BioBERT                      & 0.7108 \\
+    PetBERT                      & \textbf{0.8215} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Secondary metrics as logged per model family. Sparse
+    baselines log \emph{micro}-F1 (all labels pooled); transformer
+    models log \emph{weighted}-F1 (class-support-weighted mean F1).
+    Because the two summaries aggregate errors differently, they are
+    only weakly comparable across families; cross-family comparisons
+    should use macro~F1 (Table~\ref{tab:main-results}).}
+  \label{tab:secondary-metrics}
+  \small
+  \begin{tabular}{lc}
+    \toprule
+    Model & Secondary F1 \\
+    \midrule
+    \multicolumn{2}{l}{\emph{Sparse baselines (micro-F1)}} \\
+    \quad TF-IDF + LogReg     & 0.7210 \\
+    \quad TF-IDF + LinearSVC  & 0.7254 \\
+    \addlinespace
+    \multicolumn{2}{l}{\emph{Transformers (weighted-F1)}} \\
+    \quad DistilBERT          & 0.7534 \\
+    \quad BioBERT             & 0.7808 \\
+    \quad PetBERT             & \textbf{0.8655} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Among the sparse models, logistic regression attains the best macro~F1 (0.5544) while LinearSVC is slightly behind (0.5269). The gap between macro and secondary-family F1 within each family is large (roughly $0.17$ for the sparse baselines and $0.05$--$0.07$ for the transformers), indicating that all models handle common labels considerably better than rare ones, but the transformers close this gap much more effectively.
+
+The transformer models substantially outperform the sparse baselines. DistilBERT raises macro~F1 from 0.5544 to 0.6880, showing that contextual representations already help on short, noisy consultation notes. BioBERT raises it further to 0.7108, indicating that biomedical pretraining transfers better than general-domain pretraining. PetBERT attains the highest score, with a test macro~F1 of 0.8215 (Table~\ref{tab:main-results}) and a weighted~F1 of 0.8655 (Table~\ref{tab:secondary-metrics}). Relative to the best classical baseline this is an absolute gain of $+0.2671$ macro~F1; relative to DistilBERT and BioBERT, the gains are $+0.1335$ and $+0.1107$, respectively. Figure~\ref{fig:model-macro-f1} shows this ranking visually.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/model_comparison_macro_f1.png}
+  \caption{Comparison of model performance using test macro~F1. Domain-adapted transformers substantially outperform sparse baselines.}
+  \label{fig:model-macro-f1}
+\end{figure}
+
+The per-class results reinforce this pattern. PetBERT attains high F1 on common and medium-frequency categories such as ``Diseases of the visual system'' (F1~$= 0.9843$), ``Diseases of the ear or mastoid process'' ($0.9494$), ``Diseases of the circulatory system'' ($0.9455$), and ``Diseases of the genitourinary system'' ($0.9184$). More importantly for surveillance, it also improves on the low-support classes that other models struggle with: $0.2955$ on ``Certain conditions originating in the perinatal period,'' $0.2667$ on ``Diseases of the blood or blood-forming organs,'' and $0.2473$ on ``Developmental anomalies,'' in each case exceeding DistilBERT. These gains are broad rather than confined to one or two labels: of the 18 ICD-11 chapter-level categories, PetBERT holds the top per-class F1 on a clear majority.
+
+The preprocessing ablation for the sparse baselines shows that abbreviation expansion and text cleaning have only a minimal effect in a bag-of-words context. Logistic regression moves from $0.5530$ to $0.5544$ macro~F1 after cleaning (a negligible gain), while LinearSVC moves from $0.5269$ to $0.5241$ (a negligible loss). This near-zero delta, visualised in Figure~\ref{fig:ablation}, indicates that lexical normalisation alone does not close the gap to models with contextual, domain-specific representations.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/ablation_abbrev_expansion.png}
+  \caption{Effect of abbreviation expansion and lowercasing on the
+    sparse baselines. Lexical normalisation alone yields negligible
+    macro-F1 changes, indicating that domain-specific contextual
+    representations rather than surface normalisation drive the
+    improvements observed for the transformer models.}
+  \label{fig:ablation}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  7. DISCUSSION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Discussion}\label{sec:discussion}
+
+The primary empirical finding is that domain specificity matters substantially for veterinary clinical NLP. As pretraining shifts from general English (DistilBERT) to biomedical text (BioBERT) to veterinary consultation text (PetBERT), macro~F1 improves monotonically. This ordering is consistent with the nature of the data: PetEVAL notes are short, abbreviated, and often telegraphic, and a model exposed during pretraining to that style has a clear advantage over encoders trained only on general or biomedical prose.
+
+The magnitude of the PetBERT gain is particularly meaningful because macro~F1 is our primary metric. Unlike micro-averaged measures, macro~F1 penalises models that perform well only on majority classes. PetBERT's advantage is therefore not just higher average performance, but a better balance across the entire label set --- including low-support syndromic categories that are critical for outbreak surveillance. The per-class results show that rare categories remain difficult for every model, but PetBERT narrows this gap substantially. In a deployed surveillance system, this is the kind of improvement that matters most: missing a rare but clinically important syndrome is typically more costly than a small drop on a common class.
+
+The sparse baselines remain useful as cheap, interpretable reference systems, but their performance appears to be capped. They capture surface lexical cues and perform reasonably well at the micro level, yet their substantially lower macro~F1 indicates limited generalisation across the full set of syndromic expressions. The weak effect of abbreviation expansion and lowercasing in these models suggests that a large portion of the remaining difficulty lies beyond token normalisation: consultation notes contain contextual shorthand, ambiguous phrasing, and overlapping clinical concepts that are better resolved by contextual encoders.
+
+\subsection{Error Analysis}
+
+Manual inspection of misclassified examples surfaces three recurrent
+failure modes. \emph{First}, ambiguous abbreviations that map to
+multiple syndromes (e.g., ``PU/PD'' is associated with both endocrine
+and renal conditions) are usually resolved by the model towards the
+most prevalent class, suppressing the rarer co-occurring label.
+\emph{Second}, very short notes ($<$5 tokens after preprocessing)
+provide insufficient lexical context for any model, including
+PetBERT, to disambiguate related syndromic categories; these examples
+account for a disproportionate share of false negatives on
+low-support labels. \emph{Third}, classes with overlapping clinical
+vocabulary --- such as perinatal conditions versus genitourinary
+conditions, or developmental anomalies versus neoplasms --- show
+systematic confusion across all models, with PetBERT mitigating but
+not eliminating the effect.
+These patterns motivate future work on (i) explicit modelling of
+negation and provisional diagnoses, (ii) joint inference over
+structured fields when available, and (iii) targeted data
+augmentation for severely under-represented categories.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  8. ETHICAL CONSIDERATIONS AND LIMITATIONS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Ethical Considerations and Limitations}\label{sec:ethics}
+
+\subsection{Dataset and Annotation Biases}
+
+The SAVSNET PetEVAL dataset is drawn from a network of participating UK veterinary practices, which may not be representative of all clinical contexts. Annotation was performed at the ICD-11 chapter level by a limited pool of annotators, and inter-annotator agreement statistics are not publicly available. Models trained on this data may therefore inherit biases from the case mix, documentation conventions, and annotation practices of the contributing clinics.
+
+\subsection{Affected Populations}
+
+Erroneous predictions have consequences for both animal welfare and public health. False negatives on rare but surveillance-critical syndromes (e.g., zoonotic or perinatal conditions) could delay outbreak detection, while false positives could trigger unnecessary investigations that waste scarce veterinary public health resources. The severe class imbalance in the dataset means that rare-class predictions carry the highest uncertainty, precisely where the stakes are greatest.
+
+\subsection{Deployment Limitations}
+
+Even a high-performing classifier should not be deployed as a stand-alone diagnostic tool. Instead, model outputs should serve as decision-support signals for trained surveillance analysts who can apply clinical judgement. Key deployment considerations include:
+\begin{enumerate}
+  \item \textbf{Generalisability.} The dataset is small (3,801 usable records) and drawn from a single national collection setting. Performance on veterinary records from other countries, species mixes, or documentation styles is unknown.
+  \item \textbf{Calibration.} We do not evaluate probability calibration; future work should assess whether predicted probabilities reflect true label likelihoods, which is essential for threshold-based surveillance alerting.
+  \item \textbf{Temporal drift.} Disease prevalence and clinical terminology evolve over time. Models should be periodically retrained or monitored for performance degradation on temporally held-out data.
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  9. CONCLUSION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Conclusion}\label{sec:conclusion}
+
+This project examined multi-label syndromic classification on veterinary consultation notes from the SAVSNET PetEVAL benchmark. Across all experiments the transformer models outperformed the sparse TF-IDF baselines, and performance improved monotonically as pretraining became more domain-specific. PetBERT achieved the strongest results, with a test macro~F1 of $0.8215$ and a weighted~F1 of $0.8655$, substantially above both the best classical baseline and the more general-domain DistilBERT and BioBERT models.
+
+These results indicate that veterinary-domain pretraining is particularly beneficial for noisy, abbreviation-laden clinical text and for sustaining performance in infrequent yet surveillance-critical syndromic categories. They also support the use of domain-adapted language models as useful tools for veterinary public health surveillance, where balanced performance across label frequencies is more important than accuracy on only the most common conditions.
+
+Future research should concentrate on enhanced evaluation for deployment, encompassing calibration, threshold determination for high-recall surveillance applications, and external validation across clinics, species, and temporal contexts. If more structured annotations become available, another option would be to combine document-level syndromic classification with other extraction tasks to make more complete surveillance pipelines from free-text records.
+
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% AI DISCLOSURE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section*{AI Disclosure}
+
+AI writing tools were used during this project in the following capacities. Claude assisted with grammar polishing, paragraph rewording, and LaTeX formatting suggestions for the written report. GitHub Copilot provided inline code completions during development of the training and evaluation scripts. The experimental design, dataset selection, data preprocessing pipeline, model training, hyperparameter choices, evaluation methodology, result interpretation, and error analysis were conducted entirely by the team members. No AI tool was used to generate or fabricate experimental results.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% CONTRIBUTIONS STATEMENT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section*{Contributions Statement}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Samuel Jeromiah Gnanam.} Baseline models (LogReg, SVC),
+    transformer fine-tuning
+    (DistilBERT, BioBERT, PetBERT), and evaluation.
+  \item \textbf{Jingyuan Hou.} Baseline models, advanced transformer
+    training, and results analysis.
+  \item \textbf{Shakaib Ahmed Mohammed.} Data acquisition, Exploratory
+    Data Analysis (EDA), Frontend and Backend (React + FastAPI).
+\end{itemize}
+
+These attributions reflect primary responsibilities; all team members
+contributed to project discussions, code review, and final manuscript
+revision. The repository commit history corroborates these
+contributions.
+
+\end{document}

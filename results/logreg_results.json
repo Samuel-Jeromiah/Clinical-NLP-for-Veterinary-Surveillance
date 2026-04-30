@@ -1,0 +1,17 @@
+{
+  "model": "TF-IDF + Logistic Regression",
+  "run_a_raw": {
+    "val_macro_f1": 0.5574,
+    "val_micro_f1": 0.7227,
+    "test_macro_f1": 0.553,
+    "test_micro_f1": 0.72
+  },
+  "run_b_clean": {
+    "val_macro_f1": 0.5568,
+    "val_micro_f1": 0.7205,
+    "test_macro_f1": 0.5544,
+    "test_micro_f1": 0.721
+  },
+  "best_test_macro_f1": 0.5544,
+  "best_test_micro_f1": 0.721
+}

@@ -1,0 +1,32 @@
+{
+  "model": "distilbert-base-uncased",
+  "run_name": "distilbert-task1a",
+  "test_macro_f1": 0.688,
+  "test_weighted_f1": 0.7534,
+  "per_class_f1": {
+    "Certain conditions originating in the perinatal period": 0.25,
+    "Certain infectious or parasitic diseases": 0.7307,
+    "Developmental anomalies": 0.3333,
+    "Diseases of the blood or blood-forming organs": 0.1333,
+    "Diseases of the circulatory system": 0.7059,
+    "Diseases of the ear or mastoid process": 0.9091,
+    "Diseases of the genitourinary system": 0.7429,
+    "Diseases of the immune system": 0.7568,
+    "Diseases of the musculoskeletal system or connective tissue": 0.7407,
+    "Diseases of the nervous system": 0.8182,
+    "Diseases of the respiratory system": 0.6863,
+    "Diseases of the skin": 0.7261,
+    "Diseases of the visual system": 0.9637,
+    "Endocrine, nutritional or metabolic diseases": 0.6737,
+    "Injury, poisoning or certain other consequences of external causes": 0.7282,
+    "Mental, behavioural or neurodevelopmental disorders": 0.6714,
+    "Neoplasms": 0.8133,
+    "Pregnancy, childbirth or the puerperium": 1.0
+  },
+  "hyperparameters": {
+    "batch_size": 16,
+    "lr": 2e-05,
+    "max_length": 512,
+    "epochs": 10
+  }
+}

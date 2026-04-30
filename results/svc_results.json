@@ -1,0 +1,17 @@
+{
+  "model": "TF-IDF + LinearSVC",
+  "run_a_raw": {
+    "val_macro_f1": 0.5421,
+    "val_micro_f1": 0.7211,
+    "test_macro_f1": 0.5269,
+    "test_micro_f1": 0.7254
+  },
+  "run_b_clean": {
+    "val_macro_f1": 0.5399,
+    "val_micro_f1": 0.7178,
+    "test_macro_f1": 0.5241,
+    "test_micro_f1": 0.7252
+  },
+  "best_test_macro_f1": 0.5269,
+  "best_test_micro_f1": 0.7254
+}
